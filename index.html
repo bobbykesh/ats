@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ATS Resume Generator</title>
+    <!-- Libraries for generating files -->
+    <script src="https://unpkg.com/docx@7.1.0/build/index.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #34495e;
+            --light: #ecf0f1;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        h1 { text-align: center; color: var(--primary); }
+        h2 { border-bottom: 2px solid var(--light); padding-bottom: 10px; margin-top: 30px; }
+
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; }
+        input, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box; /* Fixes padding issues */
+            font-family: inherit;
+        }
+        textarea { height: 100px; resize: vertical; }
+
+        .entry-box {
+            background: var(--light);
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            border-left: 4px solid var(--secondary);
+            position: relative;
+        }
+
+        .btn {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+        }
+        .btn:hover { background-color: var(--secondary); }
+        .btn-outline {
+            background-color: transparent;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+        }
+        .btn-outline:hover { background-color: var(--primary); color: white; }
+        .btn-danger {
+            background-color: #e74c3c;
+            font-size: 12px;
+            padding: 5px 10px;
+            position: absolute;
+            top: 10px;
+            right: 10px;
+        }
+
+        .actions {
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #eee;
+            text-align: center;
+        }
+        
+        .helper-text { font-size: 0.85em; color: #666; margin-top: 2px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>ATS Resume Generator</h1>
+    <p style="text-align: center; color: #666;">Enter your details below. The output will be a clean, single-column document optimized for Applicant Tracking Systems.</p>
+
+    <!-- Contact Info -->
+    <h2>Contact Information</h2>
+    <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="fullName" placeholder="John Doe">
+    </div>
+    <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="email" placeholder="john@example.com">
+    </div>
+    <div class="form-group">
+        <label>Phone</label>
+        <input type="text" id="phone" placeholder="(555) 123-4567">
+    </div>
+    <div class="form-group">
+        <label>LinkedIn / Portfolio URL</label>
+        <input type="text" id="linkedin" placeholder="linkedin.com/in/johndoe">
+    </div>
+
+    <!-- Summary -->
+    <h2>Professional Summary</h2>
+    <div class="form-group">
+        <label>Summary</label>
+        <textarea id="summary" placeholder="Experienced Project Manager with 5+ years..."></textarea>
+    </div>
+
+    <!-- Experience -->
+    <h2>Work Experience</h2>
+    <div id="experience-container"></div>
+    <button class="btn btn-outline" onclick="addExperience()">+ Add Job</button>
+
+    <!-- Education -->
+    <h2>Education</h2>
+    <div id="education-container"></div>
+    <button class="btn btn-outline" onclick="addEducation()">+ Add Education</button>
+
+    <!-- Skills -->
+    <h2>Skills</h2>
+    <div class="form-group">
+        <label>Technical & Soft Skills</label>
+        <textarea id="skills" style="height: 60px;" placeholder="Project Management, Python, Excel, Leadership..."></textarea>
+        <div class="helper-text">Separate skills with commas.</div>
+    </div>
+
+    <!-- Actions -->
+    <div class="actions">
+        <button class="btn" onclick="generateDOCX()">Download DOCX (Recommended)</button>
+        <button class="btn" onclick="generatePDF()">Download PDF</button>
+    </div>
+</div>
+
+<script>
+    // --- State Management ---
+    let expCount = 0;
+    let eduCount = 0;
+
+    // --- Dynamic Form Fields ---
+    function addExperience() {
+        expCount++;
+        const div = document.createElement('div');
+        div.className = 'entry-box';
+        div.id = `exp-${expCount}`;
+        div.innerHTML = `
+            <button class="btn btn-danger" onclick="removeElement('exp-${expCount}')">Remove</button>
+            <div class="form-group">
+                <label>Job Title</label>
+                <input type="text" class="exp-title">
+            </div>
+            <div class="form-group">
+                <label>Company Name</label>
+                <input type="text" class="exp-company">
+            </div>
+            <div class="form-group">
+                <label>Dates (e.g., Jan 2020 - Present)</label>
+                <input type="text" class="exp-dates">
+            </div>
+            <div class="form-group">
+                <label>Responsibilities / Achievements</label>
+                <textarea class="exp-desc" placeholder="• Managed a team of 10...&#10;• Increased revenue by 20%..."></textarea>
+                <div class="helper-text">Use dashes or bullets for new lines.</div>
+            </div>
+        `;
+        document.getElementById('experience-container').appendChild(div);
+    }
+
+    function addEducation() {
+        eduCount++;
+        const div = document.createElement('div');
+        div.className = 'entry-box';
+        div.id = `edu-${eduCount}`;
+        div.innerHTML = `
+            <button class="btn btn-danger" onclick="removeElement('edu-${eduCount}')">Remove</button>
+            <div class="form-group">
+                <label>Degree / Certificate</label>
+                <input type="text" class="edu-degree" placeholder="BS in Computer Science">
+            </div>
+            <div class="form-group">
+                <label>School / University</label>
+                <input type="text" class="edu-school">
+            </div>
+            <div class="form-group">
+                <label>Year Graduated</label>
+                <input type="text" class="edu-date">
+            </div>
+        `;
+        document.getElementById('education-container').appendChild(div);
+    }
+
+    function removeElement(id) {
+        document.getElementById(id).remove();
+    }
+
+    // Initialize with one field each
+    addExperience();
+    addEducation();
+
+    // --- Helper to get Data ---
+    function getResumeData() {
+        const getVal = (id) => document.getElementById(id).value;
+        
+        // Collect Experience
+        const exps = [];
+        document.querySelectorAll('#experience-container .entry-box').forEach(box => {
+            exps.push({
+                title: box.querySelector('.exp-title').value,
+                company: box.querySelector('.exp-company').value,
+                dates: box.querySelector('.exp-dates').value,
+                desc: box.querySelector('.exp-desc').value
+            });
+        });
+
+        // Collect Education
+        const edus = [];
+        document.querySelectorAll('#education-container .entry-box').forEach(box => {
+            edus.push({
+                degree: box.querySelector('.edu-degree').value,
+                school: box.querySelector('.edu-school').value,
+                date: box.querySelector('.edu-date').value
+            });
+        });
+
+        return {
+            name: getVal('fullName'),
+            email: getVal('email'),
+            phone: getVal('phone'),
+            linkedin: getVal('linkedin'),
+            summary: getVal('summary'),
+            skills: getVal('skills'),
+            experience: exps,
+            education: edus
+        };
+    }
+
+    // --- DOCX GENERATION (Using docx.js) ---
+    function generateDOCX() {
+        const data = getResumeData();
+        const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType } = docx;
+
+        // Styles
+        const headingStyle = { font: "Arial", size: 28, bold: true }; // 14pt
+        const bodyStyle = { font: "Arial", size: 22 }; // 11pt
+        const boldStyle = { font: "Arial", size: 22, bold: true };
+
+        // 1. Header Section
+        const children = [
+            new Paragraph({
+                text: data.name,
+                heading: HeadingLevel.TITLE,
+                alignment: AlignmentType.CENTER,
+            }),
+            new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [
+                    new TextRun({ text: `${data.email} | ${data.phone}`, ...bodyStyle }),
+                ]
+            }),
+            new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [
+                    new TextRun({ text: data.linkedin, ...bodyStyle }),
+                ]
+            }),
+            new Paragraph({ text: "", ...bodyStyle }), // Spacer
+        ];
+
+        // 2. Summary
+        if (data.summary) {
+            children.push(new Paragraph({ text: "PROFESSIONAL SUMMARY", ...headingStyle }));
+            children.push(new Paragraph({ text: data.summary, ...bodyStyle }));
+            children.push(new Paragraph({ text: "", ...bodyStyle }));
+        }
+
+        // 3. Experience
+        if (data.experience.length > 0) {
+            children.push(new Paragraph({ text: "WORK EXPERIENCE", ...headingStyle }));
+            
+            data.experience.forEach(exp => {
+                // Title & Company
+                children.push(new Paragraph({
+                    children: [
+                        new TextRun({ text: exp.title, ...boldStyle }),
+                        new TextRun({ text: " | ", ...bodyStyle }),
+                        new TextRun({ text: exp.company, ...bodyStyle }),
+                    ]
+                }));
+                // Dates
+                children.push(new Paragraph({
+                    children: [new TextRun({ text: exp.dates, italics: true, ...bodyStyle })]
+                }));
+                
+                // Bullets
+                const bullets = exp.desc.split('\n').filter(line => line.trim() !== '');
+                bullets.forEach(line => {
+                    children.push(new Paragraph({
+                        text: line.replace(/^[•\-\*]\s*/, ""), // Remove existing user bullets if any
+                        bullet: { level: 0 },
+                        ...bodyStyle
+                    }));
+                });
+                children.push(new Paragraph({ text: "", ...bodyStyle })); // Spacer
+            });
+        }
+
+        // 4. Education
+        if (data.education.length > 0) {
+            children.push(new Paragraph({ text: "EDUCATION", ...headingStyle }));
+            data.education.forEach(edu => {
+                children.push(new Paragraph({
+                    children: [
+                        new TextRun({ text: edu.degree, ...boldStyle }),
+                    ]
+                }));
+                children.push(new Paragraph({
+                    children: [
+                        new TextRun({ text: `${edu.school} | ${edu.date}`, ...bodyStyle }),
+                    ]
+                }));
+                children.push(new Paragraph({ text: "", ...bodyStyle }));
+            });
+        }
+
+        // 5. Skills
+        if (data.skills) {
+            children.push(new Paragraph({ text: "SKILLS", ...headingStyle }));
+            children.push(new Paragraph({ text: data.skills, ...bodyStyle }));
+        }
+
+        const doc = new Document({
+            sections: [{
+                properties: {},
+                children: children,
+            }],
+        });
+
+        Packer.toBlob(doc).then((blob) => {
+            saveAs(blob, "My_ATS_Resume.docx");
+        });
+    }
+
+    // --- PDF GENERATION (Using jsPDF) ---
+    function generatePDF() {
+        const data = getResumeData();
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+
+        // Settings
+        const margin = 20;
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const contentWidth = pageWidth - (margin * 2);
+        let y = 20; // vertical cursor
+
+        // Helpers
+        const checkPageBreak = (add = 10) => {
+            if (y + add > 280) {
+                doc.addPage();
+                y = 20;
+            }
+        };
+
+        const addText = (text, size, isBold = false, align = 'left') => {
+            doc.setFont("helvetica", isBold ? "bold" : "normal");
+            doc.setFontSize(size);
+            
+            const lines = doc.splitTextToSize(text, contentWidth);
+            checkPageBreak(lines.length * (size/2)); // Rough estimation
+            
+            if (align === 'center') {
+                doc.text(lines, pageWidth / 2, y, { align: 'center' });
+            } else {
+                doc.text(lines, margin, y);
+            }
+            y += lines.length * (size * 0.4); // Increment Y
+        };
+
+        // Header
+        addText(data.name, 22, true, 'center');
+        y += 2;
+        addText(`${data.email} | ${data.phone}`, 11, false, 'center');
+        addText(data.linkedin, 11, false, 'center');
+        y += 10;
+
+        // Summary
+        if (data.summary) {
+            addText("PROFESSIONAL SUMMARY", 14, true);
+            y += 2;
+            addText(data.summary, 11);
+            y += 8;
+        }
+
+        // Experience
+        if (data.experience.length > 0) {
+            addText("WORK EXPERIENCE", 14, true);
+            y += 2;
+            data.experience.forEach(exp => {
+                checkPageBreak(20);
+                addText(`${exp.title} at ${exp.company}`, 12, true);
+                addText(exp.dates, 10, false); // Italic logic skipped for simplicity
+                y += 2;
+                
+                const bullets = exp.desc.split('\n');
+                bullets.forEach(b => {
+                    if(b.trim()) addText(`• ${b.replace(/^[•\-\*]\s*/, "")}`, 11);
+                });
+                y += 5;
+            });
+            y += 5;
+        }
+
+        // Education
+        if (data.education.length > 0) {
+            checkPageBreak(20);
+            addText("EDUCATION", 14, true);
+            y += 2;
+            data.education.forEach(edu => {
+                addText(edu.degree, 12, true);
+                addText(`${edu.school} - ${edu.date}`, 11);
+                y += 5;
+            });
+            y += 5;
+        }
+
+        // Skills
+        if (data.skills) {
+            checkPageBreak(20);
+            addText("SKILLS", 14, true);
+            y += 2;
+            addText(data.skills, 11);
+        }
+
+        doc.save("My_ATS_Resume.pdf");
+    }
+</script>
+
+</body>
+</html>
